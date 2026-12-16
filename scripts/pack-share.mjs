@@ -34,6 +34,9 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.cpSync(path.join(dist, 'posters'), path.join(OUT, 'posters'), { recursive: true });
+if (fs.existsSync(path.join(dist, 'palm'))) {
+  fs.cpSync(path.join(dist, 'palm'), path.join(OUT, 'palm'), { recursive: true });
+}
 fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(OUT, 'LICENSE'));
 
 fs.writeFileSync(path.join(OUT, '使用说明.txt'), `紫微斗数 · 离线体验包
@@ -49,8 +52,15 @@ fs.writeFileSync(path.join(OUT, '使用说明.txt'), `紫微斗数 · 离线体�
 【包里有什么】
 index.html   全部 HTML/CSS/JS 内联的单文件应用
 posters/     六张原创奶金国风工笔插画（首页海报廊）
+palm/        掌纹看象的本地手部模型、WASM 与第三方许可（仅在打开掌纹看象时加载）
 LICENSE      MIT 许可与署名边界
 使用说明.txt 本文件
+
+【掌纹看象说明】
+浏览器安全策略要求摄像头与 WASM 模型在 HTTPS 或 localhost 下运行。
+直接双击 file:// 打开时，排盘、罗盘、大限与星卡均可使用；掌纹看象若无法调用摄像头或加载模型，
+请改用在线站点，或在本目录启动本地静态服务后访问 http://localhost:8000：
+  python -m http.server 8000
 
 【功能一览】
 起盘表单（公历/农历、真太阳时/夏令时校正、进阶口径）→ 可拖拽旋转的星象罗盘

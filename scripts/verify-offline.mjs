@@ -83,6 +83,8 @@ for (const [width, height, mobile, tag] of [[1440, 900, false, '桌面'], [390, 
   await sleep(1000);
   ok(`${tag}·离线起盘排盘成功`, await page.$('.compass-svg .sector') !== null);
 
+  await page.evaluate(() => document.querySelector('.compass-wrap').scrollIntoView({ behavior: 'instant', block: 'center' }));
+  await sleep(300);
   const a0 = await rotorAngle(page);
   const box = await page.$eval('.compass-svg', (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
   const sx = box.x + box.w / 2 + box.w * 0.35, sy = box.y + box.h / 2;

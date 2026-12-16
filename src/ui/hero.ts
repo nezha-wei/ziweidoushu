@@ -20,7 +20,7 @@ const POSTERS: { no: string; img: string; cn: string; en: string; desc: string; 
   { no: '06', img: 'posters/classics.png', cn: '古籍书院', en: 'CLASSICS', desc: '紫微斗数全书等古籍原文与白话提示。', href: '#about' },
 ];
 
-export function mountHero(onSample: () => void): { el: HTMLElement; update: () => void } {
+export function mountHero(onSample: () => void, onPalm: () => void): { el: HTMLElement; update: () => void } {
   // ---- 今日日期徽章（公历 + 农历干支） ----
   const now = new Date();
   const lunar = Solar.fromYmdHms(now.getFullYear(), now.getMonth() + 1, now.getDate(), 12, 0, 0).getLunar();
@@ -75,7 +75,9 @@ export function mountHero(onSample: () => void): { el: HTMLElement; update: () =
   sampleBtn.addEventListener('click', () => { sTap(); onSample(); });
   const myChart = h('a', { class: 'btn btn-ghost hero-personal', href: '#cast', text: '测我的 · 填出生信息' });
   myChart.addEventListener('click', () => sTap());
-  const actions = h('div', { class: 'hero-actions anim-3' }, sampleBtn, myChart);
+  const palmBtn = h('button', { type: 'button', class: 'btn btn-ghost hero-palm', text: '掌纹看象 · 试试摄像头' }) as HTMLButtonElement;
+  palmBtn.addEventListener('click', () => { sTap(); onPalm(); });
+  const actions = h('div', { class: 'hero-actions anim-3' }, sampleBtn, myChart, palmBtn);
 
   // ---- 视图快捷切换（罗盘·当前 / 方盘 / 大限 / 星卡） ----
   function go(id: string): void {
@@ -131,7 +133,7 @@ export function mountHero(onSample: () => void): { el: HTMLElement; update: () =
       ),
       h('p', { class: 'hero-lede anim-3', text: '不懂星曜也能看懂自己的一种可能。先看一句白话解读，再转动星盘，带走你的专属星卡。' }),
       actions,
-      h('p', { class: 'hero-hint anim-3', text: '无需登录 · 本机计算 · 分享默认隐藏生辰 · 仅供文化娱乐' }),
+      h('p', { class: 'hero-hint anim-3', text: '无需登录 · 本机计算 · 掌纹与生辰都不上传 · 仅供文化娱乐' }),
       h('p', { class: 'hero-stats-line anim-3' },
         h('b', { text: '紫微斗数' }), ' · 十四主星 · 十二宫位 · ',
         h('b', { text: '20' }), ' 条格局规则 · ', h('b', { text: '12' }), ' 段大限推演',

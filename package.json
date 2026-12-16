@@ -11,11 +11,14 @@
     "typecheck": "tsc --noEmit",
     "test:engine": "node scripts/smoke.mjs",
     "test:ui": "node scripts/uitest.mjs",
+    "test:palm": "node scripts/palm-engine.mjs",
+    "test:palm-ui": "node scripts/palm-uitest.mjs",
     "pack:share": "node scripts/pack-share.mjs",
     "test:offline": "node scripts/verify-offline.mjs",
     "docs:examples": "node scripts/gen-examples.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.21",
     "iztro": "^2.5.8",
     "lunar-javascript": "^1.7.3"
   },

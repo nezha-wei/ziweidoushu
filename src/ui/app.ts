@@ -19,6 +19,7 @@ import { mountDrawer } from './drawer';
 import { mountTimeline } from './timeline';
 import { mountShare } from './share';
 import { mountAbout } from './about';
+import { mountPalm } from './palm';
 import { SAMPLE_INPUT } from '../engine/ziwei';
 import { quickReading } from '../engine/interpret';
 
@@ -31,8 +32,9 @@ export function mountApp(root: HTMLElement): void {
   mountStarfield(sky);
   unlockAudio();
 
+  const palm = mountPalm();
   const nav = mountNav();
-  const hero = mountHero(() => runCompute(true, true));
+  const hero = mountHero(() => runCompute(true, true), () => palm.open());
   const compass = mountCompass();
   const controls = mountControls(compass.resetView, compass.setAngle);
   const board = mountBoard();
@@ -105,7 +107,7 @@ export function mountApp(root: HTMLElement): void {
   const form = mountForm(() => runCompute(true));
 
   root.append(hero.el, form.el, chartSection, timeline.el, share.el, about.el);
-  document.body.append(drawer.el);
+  document.body.append(drawer.el, palm.el);
 
   // ---- 命盘元信息 ----
   let metaId = '';

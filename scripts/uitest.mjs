@@ -111,7 +111,7 @@ await browser.defaultBrowserContext().overridePermissions(URL, ['clipboard-read'
   const cardTexts = () => page.evaluate(() => window.cardText.map((x) => x.text).join('\n'));
   ok('快速体验·首次访问不保存示例', await historyCount() === 0);
   ok('快速体验·示例标签明确', await page.$eval('.reading-label', (e) => e.textContent.includes('非你的个人结果')));
-  ok('快速体验·两入口首屏可达', await page.$$eval('.hero-actions .btn', (els) => els.length === 2 && els.every((el) => el.getBoundingClientRect().bottom < innerHeight)));
+  ok('快速体验·三入口首屏可达', await page.$$eval('.hero-actions .btn', (els) => els.length === 3 && els.every((el) => el.getBoundingClientRect().bottom < innerHeight)));
   ok('快速体验·默认星卡不绘制生辰', !(await cardTexts()).includes('2000-08-16') && !(await cardTexts()).includes('庚辰 甲申'));
   await page.click('.hero-sample');
   await sleep(1000);

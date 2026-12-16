@@ -1,0 +1,18 @@
+Third-party components under public/palm/
+
+MediaPipe Tasks Vision 0.10.21
+- Files: wasm/vision_wasm_internal.js, wasm/vision_wasm_internal.wasm,
+  wasm/vision_wasm_nosimd_internal.js, wasm/vision_wasm_nosimd_internal.wasm
+- Copyright Google LLC / MediaPipe contributors
+- License: Apache License 2.0 (see LICENSE-Apache-2.0.txt)
+- Source: https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.21
+- Project: https://github.com/google-ai-edge/mediapipe
+
+MediaPipe Hand Landmarker model (float16, version 1)
+- File: models/hand_landmarker.task
+- Distributed by Google MediaPipe Tasks
+- Source: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+- Documentation: https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+
+Both are loaded on demand by the browser for on-device palm landmark detection.
+No camera frames, palm photos, or derived pixels are sent to these projects or any server.

@@ -222,12 +222,42 @@ async function storageSnapshot(page) {
   await waitStage(page, 'result');
   const st = await readState(page);
   const roi = await canvasPixels(page, '.palm-roi-canvas');
+  const norm = await canvasPixels(page, '.palm-norm-canvas');
   const enh = await canvasPixels(page, '.palm-enh-canvas');
+  const mask = await canvasPixels(page, '.palm-mask-canvas');
   ok('结果·本地掌图映射为坤象 · 厚载', st.title === '坤象 · 厚载' && st.symbol === '☷' && st.trigramName.includes('坤'));
   ok('结果·三个唯一关键词', st.tags.length === 3 && new Set(st.tags).size === 3, st.tags.join('/'));
   ok('结果·白话摘要与规则依据齐全', st.summary.length > 25 && st.basis.includes('掌形偏修长（阴）') && st.basis.includes('规则 palm-v1') && st.why.includes('不是科学预测'));
-  ok('CV过程·ROI 与掌纹增强图真实绘制且不同', roi.width === 224 && enh.width === 224 && roi.nonzero > 100 && enh.nonzero > 100 && roi.hash !== enh.hash && roi.colors >= 4 && enh.colors >= 4);
-  ok('CV过程·四项指标解释完整', st.metrics.length === 4 && st.metrics[0].includes('0.613') && st.metrics[0].includes('修长') && st.metrics[1].includes('细浅') && st.metrics[2].includes('疏朗') && st.metrics[3].includes('21') && st.metrics[3].includes('掌心朝前'));
+  ok('CV过程·四张流水线图各自真实绘制且互不相同',
+    roi.width === 224 && norm.width === 224 && enh.width === 224 && mask.width === 224
+    && roi.nonzero > 100 && norm.nonzero > 100 && enh.nonzero > 100 && mask.nonzero > 100
+    && new Set([roi.hash, norm.hash, enh.hash, mask.hash]).size === 4,
+    `${roi.colors}/${norm.colors}/${enh.colors}/${mask.colors}`);
+  ok('CV过程·光照归一图为灰度（R=G=B）', norm.colors >= 4 && await page.$eval('.palm-norm-canvas', (c) => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    for (let i = 0; i < d.length; i += 64) if (d[i] !== d[i + 1] || d[i + 1] !== d[i + 2]) return false;
+    return true;
+  }));
+  ok('CV过程·过阈掩膜只含三种色块（边框外/过阈/未过阈）', mask.colors === 3, `colors=${mask.colors}`);
+  ok('CV过程·九项指标齐全（三爻+三门限+三实测）', st.metrics.length === 9, st.metrics.join(' | '));
+  ok('CV过程·三爻指标带实测值与阈值刻度', st.metrics[0].includes('0.613') && st.metrics[0].includes('修长') && st.metrics[0].includes('阈值 0.66') && st.metrics[1].includes('0.012') && st.metrics[1].includes('细浅') && st.metrics[1].includes('阈值 0.024') && st.metrics[2].includes('0.011') && st.metrics[2].includes('疏朗') && st.metrics[2].includes('阈值 0.06'));
+  const scale = await page.evaluate(() => Array.from(document.querySelectorAll('.palm-metrics-scale .palm-metric-row')).map((row) => {
+    const mark = row.querySelector('.palm-scale-mark');
+    const thr = row.querySelector('.palm-scale-thr');
+    return {
+      left: mark.style.left, side: mark.dataset.side,
+      thrLeft: thr.style.left,
+      markX: mark.getBoundingClientRect().left, thrX: thr.getBoundingClientRect().left,
+    };
+  }));
+  ok('CV过程·阈值刻度位于轨道中点且实测点按阴阳分侧',
+    scale.length === 3 && scale.every((s) => s.thrLeft === '50%')
+    && scale.every((s) => s.side === 'yin' && parseFloat(s.left) < 50 && s.markX < s.thrX),
+    JSON.stringify(scale.map((s) => `${s.left}/${s.side}`)));
+  ok('CV过程·质量门限与几何实测取真实计算值',
+    st.metrics[3].includes('门限 45–232') && st.metrics[4].includes('需 ≥ 14') && st.metrics[5].includes('需 ≥ 3.5')
+    && st.metrics[6].startsWith('手部关键点 21') && /置信 0\.\d\d · \|o\| 0\.\d\d/.test(st.metrics[7])
+    && /过阈像素 \d+ \/ 33856 中心像素 = 0\.\d{3}/.test(st.metrics[8]), st.metrics.slice(3).join(' | '));
   const afterStorage = await storageSnapshot(page);
   ok('隐私·掌纹分析不写入 localStorage/sessionStorage', JSON.stringify(beforeStorage) === JSON.stringify(afterStorage) && beforeStorage.history === null);
   const reqs = actionRequests(page, mark);
@@ -241,13 +271,18 @@ async function storageSnapshot(page) {
   await page.screenshot({ path: path.join(SHOTS, 'palm-result-desktop.png') });
   await page.click('.palm-done');
   await sleep(150);
-  const cleared = await page.evaluate(() => ({
-    modalHidden: document.querySelector('#palm-modal').hidden,
-    roi: Array.from(document.querySelector('.palm-roi-canvas').getContext('2d').getImageData(0, 0, 4, 4).data).every((v) => v === 0),
-    enh: Array.from(document.querySelector('.palm-enh-canvas').getContext('2d').getImageData(0, 0, 4, 4).data).every((v) => v === 0),
-    palmOpen: document.body.classList.contains('palm-open'),
-  }));
-  ok('关闭·释放派生图像并解锁页面', cleared.modalHidden && cleared.roi && cleared.enh && !cleared.palmOpen);
+  const cleared = await page.evaluate(() => {
+    const blank = (sel) => Array.from(document.querySelector(sel).getContext('2d').getImageData(0, 0, 4, 4).data).every((v) => v === 0);
+    return {
+      modalHidden: document.querySelector('#palm-modal').hidden,
+      roi: blank('.palm-roi-canvas'),
+      norm: blank('.palm-norm-canvas'),
+      enh: blank('.palm-enh-canvas'),
+      mask: blank('.palm-mask-canvas'),
+      palmOpen: document.body.classList.contains('palm-open'),
+    };
+  });
+  ok('关闭·释放四张派生图像并解锁页面', cleared.modalHidden && cleared.roi && cleared.norm && cleared.enh && cleared.mask && !cleared.palmOpen);
   ok('资源·分析过程无 4xx/5xx', page._badResponses.length === 0, page._badResponses.join('; '));
   await context.close();
 }
@@ -289,10 +324,19 @@ async function storageSnapshot(page) {
     tone: document.querySelector('.palm-cam-status').dataset.tone,
     videoSrc: document.querySelector('.palm-video').srcObject === null ? 'null' : 'set',
     mediaGood: document.querySelector('.palm-media').classList.contains('is-good'),
+    readout: Array.from(document.querySelectorAll('.palm-cam-readout [data-live]')).map((e) => e.textContent),
+    progress: {
+      text: document.querySelector('.palm-cam-progress-text').textContent,
+      on: document.querySelectorAll('.palm-cam-dots i[data-on="1"]').length,
+      max: document.querySelector('.palm-cam-progress').getAttribute('aria-valuemax'),
+    },
     stage: Array.from(document.querySelectorAll('.palm-stage')).find((e) => !e.hidden)?.dataset.stage,
   }));
   ok('摄像头·开启后进入取景并持续收到视频帧', cam.stage === 'camera' && cam.videoSrc === 'set' && cam.draws > 3 && cam.tracks[0] === 'live');
   ok('摄像头·无手画面给出引导且不生成结果', cam.status.includes('没有看到手掌') && cam.tone !== 'good' && !cam.mediaGood);
+  ok('取景·无手时实时几何量留空且稳定帧归零',
+    cam.readout.length === 4 && cam.readout.every((v) => v === '—') && cam.progress.text === '稳定帧 0/3' && cam.progress.on === 0 && cam.progress.max === '3',
+    `${JSON.stringify(cam.readout)} ${JSON.stringify(cam.progress)}`);
   await page.keyboard.press('Escape');
   await sleep(200);
   const afterClose = await page.evaluate(() => ({
@@ -310,9 +354,34 @@ async function storageSnapshot(page) {
   const { context, page } = await makePage('palm-camera-success', { width: 1440, height: 900 }, 'palm');
   await openPalm(page);
   const mark = page._requests.length;
+  await page.evaluate(() => {
+    window.__camProbe = { dots: 0, points: '', hand: '', orient: '', ink: 0 };
+    const timer = setInterval(() => {
+      const p = window.__camProbe;
+      const on = document.querySelectorAll('.palm-cam-dots i[data-on="1"]').length;
+      if (on > p.dots) p.dots = on;
+      const pts = document.querySelector('[data-live="points"]');
+      if (pts && pts.textContent && pts.textContent !== '—') p.points = pts.textContent;
+      const hand = document.querySelector('[data-live="hand"]');
+      if (hand && hand.textContent && hand.textContent !== '—') p.hand = hand.textContent;
+      const orient = document.querySelector('[data-live="orient"]');
+      if (orient && orient.textContent && orient.textContent !== '—') p.orient = orient.textContent;
+      const c = document.querySelector('.palm-overlay');
+      if (c.width && c.height) {
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let ink = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] > 40 && d[i] < 70 && d[i + 1] < 70 && d[i + 2] < 80) ink += 1;
+        }
+        if (ink > p.ink) p.ink = ink;
+      }
+    }, 45);
+    window.__camProbeStop = () => clearInterval(timer);
+  });
   await page.click('.palm-start');
   await waitStage(page, 'result', 40000);
   let st = await readState(page);
+  const probe = await page.evaluate(() => { const p = window.__camProbe; window.__camProbeStop(); return p; });
   const camResult = await page.evaluate(() => ({
     gumCalls: window.__gumCalls,
     trackStates: window.__tracks.map((t) => t.readyState),
@@ -321,6 +390,11 @@ async function storageSnapshot(page) {
   }));
   ok('摄像头·掌纹流自动定格得到掌象', st.activeStage === 'result' && st.title === '坤象 · 厚载' && camResult.modalOpen);
   ok('摄像头·结果生成后立即停轨释放画面', camResult.gumCalls === 1 && camResult.trackStates.every((s) => s === 'ended') && camResult.videoSrc === 'null');
+  ok('取景·稳定帧进度随检测点亮', probe.dots >= 1 && probe.dots <= 3, `dots=${probe.dots}`);
+  ok('取景·实时几何量来自实测关键点（21 点 + 左右手 + 朝向）',
+    probe.points === '21' && /^[左右] 0\.\d\d$/.test(probe.hand) && /^0\.\d\d$/.test(probe.orient),
+    JSON.stringify(probe));
+  ok('取景·ROI 采样框与掌轴以墨色绘制在叠加层', probe.ink > 30, `ink=${probe.ink}`);
   const camReqs = actionRequests(page, mark);
   ok('摄像头·画面不离开浏览器，仅加载本机模型资源', camReqs.every((r) => {
     try {
@@ -403,8 +477,17 @@ async function storageSnapshot(page) {
   });
   ok('移动·掌象结果与 CV 面板适配 390px 无越界', resultOverflow.stageSW <= resultOverflow.stageCW + 1 && resultOverflow.bodySW <= resultOverflow.bodyCW + 1 && resultOverflow.bad.length === 0, resultOverflow.bad.join(';'));
   const roiM = await canvasPixels(page, '.palm-roi-canvas');
+  const normM = await canvasPixels(page, '.palm-norm-canvas');
   const enhM = await canvasPixels(page, '.palm-enh-canvas');
-  ok('移动·CV 双画布仍真实绘制', roiM.nonzero > 100 && enhM.nonzero > 100 && roiM.hash !== enhM.hash);
+  const maskM = await canvasPixels(page, '.palm-mask-canvas');
+  ok('移动·CV 四张流水线图仍真实绘制且互不相同',
+    [roiM, normM, enhM, maskM].every((c) => c.nonzero > 100) && new Set([roiM.hash, normM.hash, enhM.hash, maskM.hash]).size === 4);
+  const metricsFit = await page.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll('.palm-metrics > div'));
+    const bad = rows.filter((r) => r.getBoundingClientRect().right > innerWidth + 1).map((r) => r.innerText.split('\n')[0]);
+    return { rows: rows.length, bad };
+  });
+  ok('移动·九项指标行在 390px 内不越界', metricsFit.rows === 9 && metricsFit.bad.length === 0, metricsFit.bad.join(','));
   await page.screenshot({ path: path.join(SHOTS, 'palm-result-mobile.png') });
 
   await page.setViewport({ width: 320, height: 720, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
@@ -454,9 +537,11 @@ await browser.close();
   await openPalm(page);
   await page.click('.palm-start');
   await waitStage(page, 'camera');
+  // headless 下假摄像头需一次合成才会出帧，先截一帧推动渲染管线（否则 videoWidth 可能停在 2×2 或 0）
+  await page.screenshot({ path: path.join(SHOTS, '_fakecam-pump.png') });
   await page.waitForFunction(() => {
     const v = document.querySelector('.palm-video');
-    return !!v && !!v.srcObject && v.videoWidth > 0 && v.readyState >= 2;
+    return !!v && !!v.srcObject && v.videoWidth >= 320 && v.readyState >= 2;
   }, { timeout: 20000 });
   const dims = await page.evaluate(() => {
     const v = document.querySelector('.palm-video');

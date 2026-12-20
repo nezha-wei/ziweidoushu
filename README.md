@@ -7,7 +7,7 @@
 
 全部排盘与解读计算在浏览器本地完成，**不上传任何生辰数据**；后端以可插拔方式预留（见 [`docs/api.md`](docs/api.md)），未接后端时体验完整不中断。
 
-站点还包含可选的**掌纹看象 · 本地计算机视觉实验**：主动开启摄像头或选择本地掌图后，浏览器在本机完成 MediaPipe 手部关键点检测、掌心朝向与入框质量判断、224×224 掌区透视归一化、光照校正与带通掌纹增强，再把「掌形、纹路清晰度、纹路疏密」三项特征按公开规则映射为三爻单卦与八卦文化原型。原始画面、视频流与掌区图像只在内存中处理，不上传、不落盘，关闭面板立即停止摄像头；结果仅供课程演示与文化娱乐，不是科学预测。
+站点还包含可选的**掌纹看象 · 本地计算机视觉实验**：主动开启摄像头或选择本地掌图后，浏览器在本机完成 MediaPipe 手部关键点检测、掌心朝向与入框质量判断、224×224 掌区仿射归一化（以掌轴和掌宽建立正交基，双线性重采样）、光照校正与带通掌纹增强，结果页把 224² ROI、光照归一图、DoG 带通响应与过阈掩膜四张派生图连同九项实测值/阈值一起展示，再把「掌形、纹路清晰度、纹路疏密」三项特征按公开规则映射为三爻单卦与八卦文化原型。原始画面、视频流与掌区图像只在内存中处理，不上传、不落盘，关闭面板立即停止摄像头；结果仅供课程演示与文化娱乐，不是科学预测。
 
 ---
 
@@ -68,11 +68,11 @@ npm install        # 运行时依赖 iztro + lunar-javascript + @mediapipe/tasks
 npm run dev        # 开发服务器 http://localhost:5173
 npm run typecheck  # TS 全量检查
 npm run test:engine  # 引擎不变量 smoke（23 项断言）
-npm run test:palm    # 掌纹几何与八单卦规则单测（52 项断言）
+npm run test:palm    # 掌纹几何与八单卦规则单测（63 项断言）
 npm run build      # 产出纯静态 dist/（含按需加载的本地视觉模型与 WASM）
 npm run preview    # 本地预览构建产物 http://localhost:4173
 npm run test:ui      # 双视口 E2E（1440×900 / 390×844；需本机安装 Edge，先 build + preview）
-npm run test:palm-ui # 掌纹 E2E（选图、模拟掌纹视频流、原生假摄像头、权限拒绝、隐私、320/390 移动端）
+npm run test:palm-ui # 掌纹 E2E（54 项：选图、模拟掌纹视频流、原生假摄像头、权限拒绝、隐私、320/390 移动端）
 node scripts/verify-flow.mjs  # 主流程人工式实测（35 项断言：海报入口→起盘→拖拽→抽屉→方盘→菜单→播放→PNG 落盘）
 ```
 
@@ -107,7 +107,7 @@ Qoder Sites 个人 Free 版支持静态网页部署，本站产物与其完全�
 - **本项目代码与原创解读文案**：MIT License（见 [`LICENSE`](LICENSE)）。解读、格局判词、大限叙事、星卡诗句均为本项目原创娱乐化表述。
 - **排盘算法内核**：[iztro](https://github.com/SylarLong/iztro)（MIT License），浏览器端安星/排盘/大限计算；本项目对其输出做归一化封装，未复制其界面或断语库。
 - **历法转换**：[lunar-javascript](https://github.com/6tail/lunar-javascript)（MIT License），公农历互转、闰月与节气支持。
-- **掌纹计算机视觉**：[MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) `0.10.21` 与官方 Hand Landmarker 模型（float16, v1）；WASM、JS 与模型均随站点托管在 `public/palm/`，仅在打开掌纹看象时按需加载，许可与来源见 [`public/palm/THIRD_PARTY_NOTICES.txt`](public/palm/THIRD_PARTY_NOTICES.txt) 与 [`public/palm/LICENSE-Apache-2.0.txt`](public/palm/LICENSE-Apache-2.0.txt)。掌区透视归一化、光照校正、带通掌纹增强、质量门槛与三爻成卦规则为本项目原创；测试用 CC0 掌图来源见 [`scripts/fixtures/NOTICE.txt`](scripts/fixtures/NOTICE.txt)。
+- **掌纹计算机视觉**：[MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) `0.10.21` 与官方 Hand Landmarker 模型（float16, v1）；WASM、JS 与模型均随站点托管在 `public/palm/`，仅在打开掌纹看象时按需加载，许可与来源见 [`public/palm/THIRD_PARTY_NOTICES.txt`](public/palm/THIRD_PARTY_NOTICES.txt) 与 [`public/palm/LICENSE-Apache-2.0.txt`](public/palm/LICENSE-Apache-2.0.txt)。掌区仿射归一化、光照校正、带通掌纹增强、质量门槛与三爻成卦规则为本项目原创；测试用 CC0 掌图来源见 [`scripts/fixtures/NOTICE.txt`](scripts/fixtures/NOTICE.txt)。
 - **知识参考**：倪海厦《天纪》紫微斗数体系的公开讲义框架（宫位/星曜/四化/格局知识结构），参考开源仓库 [Renhuai123/ziwei-doushu](https://github.com/Renhuai123/ziwei-doushu) 的 MIT 部分作为算法与知识地基；**未使用**其 CC BY-NC-SA 内容、未开源断语库、AI prompt 与后端接口，界面与产品形态为完全原创。
 - **古籍引文**：《紫微斗数全书》《骨髓赋》《太微赋》等公有领域古籍原文短句（首页轮播与关于页），属公有领域文本。
 - **真太阳时均时差**：采用公开天文近似公式（NOAA 太阳位置近似式）自行实现。

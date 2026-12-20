@@ -87,7 +87,11 @@ export interface PalmReject {
 export interface PalmVisualArtifacts {
   size: number;
   roi: ImageDataLike;
+  normalized: ImageDataLike;
   enhanced: ImageDataLike;
+  mask: ImageDataLike;
+  maskCount: number;
+  centralPixels: number;
 }
 
 export interface ImageDataLike {
@@ -110,16 +114,35 @@ export const PALM_SHAPE_THRESHOLD = 0.66;
 export const PALM_CLARITY_THRESHOLD = 0.024;
 export const PALM_DENSITY_THRESHOLD = 0.06;
 export const PALM_MIN_WIDTH_RATIO = 0.12;
+export const PALM_MASK_PIXEL_THRESHOLD = 0.02;
+
+export const PALM_SIGMAS = { background: 24, dogSmall: 1.2, dogLarge: 4.5 };
+
+/** 页面展示与判定共用同一组门限，避免 UI 与算法各写一份数字。 */
+export const PALM_THRESHOLDS = {
+  shape: PALM_SHAPE_THRESHOLD,
+  clarity: PALM_CLARITY_THRESHOLD,
+  density: PALM_DENSITY_THRESHOLD,
+  maskPixel: PALM_MASK_PIXEL_THRESHOLD,
+  brightnessMin: 45,
+  brightnessMax: 232,
+  contrastMin: 14,
+  sharpnessMin: 3.5,
+  creaseMin: 0.008,
+};
 
 const MIN_PALM_ORIENTATION = 0.12;
 const MIN_HANDEDNESS_SCORE = 0.6;
 const FRAME_MARGIN = 0.025;
 const ROI_CROP_MARGIN = 20;
-const MIN_BRIGHTNESS = 45;
-const MAX_BRIGHTNESS = 232;
-const MIN_CONTRAST = 14;
-const MIN_SHARPNESS = 3.5;
-const MIN_CREASE_SIGNAL = 0.008;
+const ROI_T0 = 0.10;
+const ROI_T_SPAN = 0.72;
+const ROI_HALF_WIDTH_RATIO = 0.55;
+const MIN_BRIGHTNESS = PALM_THRESHOLDS.brightnessMin;
+const MAX_BRIGHTNESS = PALM_THRESHOLDS.brightnessMax;
+const MIN_CONTRAST = PALM_THRESHOLDS.contrastMin;
+const MIN_SHARPNESS = PALM_THRESHOLDS.sharpnessMin;
+const MIN_CREASE_SIGNAL = PALM_THRESHOLDS.creaseMin;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -246,15 +269,29 @@ function sampleFrame(data: Uint8ClampedArray, width: number, height: number, x: 
   return out;
 }
 
+/** ROI 四角在画面坐标中的位置，与 extractRoi 使用同一映射，供取景叠加层复用。 */
+export function roiQuad(geo: PalmGeometry): FramePoint[] {
+  const halfWidth = ROI_HALF_WIDTH_RATIO * geo.width;
+  const corners: Array<[number, number]> = [
+    [ROI_T0, -halfWidth],
+    [ROI_T0, halfWidth],
+    [ROI_T0 + ROI_T_SPAN, halfWidth],
+    [ROI_T0 + ROI_T_SPAN, -halfWidth],
+  ];
+  return corners.map(([t, lateral]) => ({
+    x: geo.wrist.x + geo.axis.x * (t * geo.length) + geo.side.x * (geo.lateralCenter + lateral),
+    y: geo.wrist.y + geo.axis.y * (t * geo.length) + geo.side.y * (geo.lateralCenter + lateral),
+    z: 0,
+  }));
+}
+
 function extractRoi(frame: PixelFrame, geo: PalmGeometry): ImageDataLike {
   const size = PALM_ROI_SIZE;
   const rgba = new Uint8ClampedArray(size * size * 4);
-  const t0 = 0.10;
-  const tSpan = 0.72;
-  const halfWidth = 0.55 * geo.width;
+  const halfWidth = ROI_HALF_WIDTH_RATIO * geo.width;
   const { wrist, axis, side, length, lateralCenter } = geo;
   for (let y = 0; y < size; y++) {
-    const t = t0 + (y / (size - 1)) * tSpan;
+    const t = ROI_T0 + (y / (size - 1)) * ROI_T_SPAN;
     for (let x = 0; x < size; x++) {
       const lateral = lateralCenter + (x / (size - 1) - 0.5) * 2 * halfWidth;
       const sx = wrist.x + axis.x * (t * length) + side.x * lateral;
@@ -367,9 +404,45 @@ function enhancedPreview(response: Float32Array, size: number): ImageDataLike {
   return { width: size, height: size, data: rgba };
 }
 
+function grayPreview(values: Float32Array, size: number): ImageDataLike {
+  const rgba = new Uint8ClampedArray(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const v = Math.round(clamp(values[i], 0, 255));
+    rgba[i * 4] = v;
+    rgba[i * 4 + 1] = v;
+    rgba[i * 4 + 2] = v;
+    rgba[i * 4 + 3] = 255;
+  }
+  return { width: size, height: size, data: rgba };
+}
+
+function maskPreview(response: Float32Array, size: number, margin: number, threshold: number): ImageDataLike {
+  const rgba = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const inside = x >= margin && x < size - margin && y >= margin && y < size - margin;
+      const hit = inside && response[i] > threshold;
+      const out = i * 4;
+      if (!inside) {
+        rgba[out] = 236; rgba[out + 1] = 231; rgba[out + 2] = 220;
+      } else if (hit) {
+        rgba[out] = 168; rgba[out + 1] = 50; rgba[out + 2] = 40;
+      } else {
+        rgba[out] = 249; rgba[out + 1] = 244; rgba[out + 2] = 231;
+      }
+      rgba[out + 3] = 255;
+    }
+  }
+  return { width: size, height: size, data: rgba };
+}
+
 interface RoiMeasure {
   metrics: PalmMetrics;
+  local: Float32Array;
   response: Float32Array;
+  maskCount: number;
+  centralPixels: number;
 }
 
 function measureRoi(roi: ImageDataLike): RoiMeasure {
@@ -378,11 +451,11 @@ function measureRoi(roi: ImageDataLike): RoiMeasure {
   for (let i = 0; i < size * size; i++) {
     gray[i] = roi.data[i * 4] * 0.299 + roi.data[i * 4 + 1] * 0.587 + roi.data[i * 4 + 2] * 0.114;
   }
-  const bg = gaussianBlur(gray, size, 24);
+  const bg = gaussianBlur(gray, size, PALM_SIGMAS.background);
   const local = new Float32Array(size * size);
   for (let i = 0; i < local.length; i++) local[i] = clamp((gray[i] / (bg[i] + 8)) * 120, 0, 255);
-  const small = gaussianBlur(local, size, 1.2);
-  const large = gaussianBlur(local, size, 4.5);
+  const small = gaussianBlur(local, size, PALM_SIGMAS.dogSmall);
+  const large = gaussianBlur(local, size, PALM_SIGMAS.dogLarge);
   const response = new Float32Array(size * size);
   const centralResp = new Float32Array((size - ROI_CROP_MARGIN * 2) * (size - ROI_CROP_MARGIN * 2));
   let ck = 0;
@@ -399,7 +472,7 @@ function measureRoi(roi: ImageDataLike): RoiMeasure {
   for (let i = 0; i < gray.length; i++) graySum += gray[i];
   const clarity = percentile(centralResp, 0.95);
   let denseCount = 0;
-  for (let i = 0; i < centralResp.length; i++) if (centralResp[i] > 0.02) denseCount++;
+  for (let i = 0; i < centralResp.length; i++) if (centralResp[i] > PALM_MASK_PIXEL_THRESHOLD) denseCount++;
   const density = denseCount / (centralResp.length || 1);
   const contrast = percentile(centralGray, 0.95) - percentile(centralGray, 0.05);
   const sharpness = laplacianVariance(gray, size, ROI_CROP_MARGIN);
@@ -411,7 +484,7 @@ function measureRoi(roi: ImageDataLike): RoiMeasure {
     contrast,
     sharpness,
   };
-  return { metrics, response };
+  return { metrics, local, response, maskCount: denseCount, centralPixels: centralResp.length };
 }
 
 export function palmFeaturesFromMetrics(metrics: PalmMetrics): PalmFeatures {
@@ -453,6 +526,10 @@ export function analyzePalmFrame(
     features: palmFeaturesFromMetrics(metrics),
     size: roi.width,
     roi,
+    normalized: grayPreview(measured.local, roi.width),
     enhanced: enhancedPreview(measured.response, roi.width),
+    mask: maskPreview(measured.response, roi.width, ROI_CROP_MARGIN, PALM_MASK_PIXEL_THRESHOLD),
+    maskCount: measured.maskCount,
+    centralPixels: measured.centralPixels,
   };
 }

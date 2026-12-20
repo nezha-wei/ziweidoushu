@@ -6,7 +6,7 @@ import { h } from './dom';
 import type { HandDetector, HandSnapshot } from '../vision/handLandmarker';
 import { loadHandDetector } from '../vision/handLandmarker';
 import type { PalmAnalysisSuccess, PalmGeometry, ImageDataLike, PalmReject, LandmarkPoint } from '../vision/palmFeatures';
-import { analyzePalmFrame, buildPalmGeometry, geometryReject } from '../vision/palmFeatures';
+import { analyzePalmFrame, buildPalmGeometry, geometryReject, roiQuad, PALM_THRESHOLDS } from '../vision/palmFeatures';
 import { featureLineLabels, palmReading, PALM_DISCLAIMER, PALM_RULE_VERSION } from '../engine/palmReading';
 import { sTap } from '../services/sound';
 
@@ -27,8 +27,31 @@ const HAND_LINKS: [number, number][] = [
 ];
 const PALM_LOOP = [0, 5, 9, 13, 17];
 
-function formatMetric(n: number): string {
-  return n.toFixed(3);
+function formatMetric(n: number, digits = 3): string {
+  return n.toFixed(digits);
+}
+
+interface MetricRow {
+  root: HTMLElement;
+  value: HTMLElement;
+  note: HTMLElement;
+  mark?: HTMLElement;
+}
+
+function metricRow(label: string, threshold?: number): MetricRow {
+  const value = h('b');
+  const note = h('span');
+  const dt = h('dt', { text: label });
+  const dd = h('dd', {}, value, note);
+  if (threshold === undefined) return { root: h('div', {}, dt, dd), value, note };
+  const mark = h('i', { class: 'palm-scale-mark' });
+  const bar = h('div', { class: 'palm-scale' },
+    h('span', { class: 'palm-scale-track' },
+      h('i', { class: 'palm-scale-thr', style: { left: '50%' } }),
+      mark),
+    h('em', { class: 'palm-scale-cap', text: `阈值 ${threshold} · 右移为阳` }),
+  );
+  return { root: h('div', { class: 'palm-metric-row' }, dt, dd, bar), value, note, mark };
 }
 
 function imageDataLikeToCanvas(canvas: HTMLCanvasElement, image: ImageDataLike): void {
@@ -89,7 +112,7 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
       h('p', { class: 'palm-lead', text: '让浏览器在本机完成一次可解释的计算机视觉实验：先看清手掌，再把三项视觉特征映射为八卦文化原型。' }),
       h('ol', { class: 'palm-pipeline-mini' },
         h('li', {}, h('b', { text: '01' }), h('span', {}, h('strong', { text: '手部关键点' }), '定位 21 个关键点，判断掌心朝向、入框与距离。')),
-        h('li', {}, h('b', { text: '02' }), h('span', {}, h('strong', { text: '掌区透视校正' }), '沿掌轴归一化成 224×224 ROI，做光照校正与带通掌纹增强。')),
+        h('li', {}, h('b', { text: '02' }), h('span', {}, h('strong', { text: '掌区仿射归一化' }), '以掌轴与掌宽构成正交基，双线性重采样为 224×224 ROI，再做光照校正与带通掌纹增强。')),
         h('li', {}, h('b', { text: '03' }), h('span', {}, h('strong', { text: '三爻成卦' }), '掌形、纹路清晰度、纹路疏密各成一爻，映射为单卦原型。')),
       ),
       h('div', { class: 'palm-consent' },
@@ -123,14 +146,30 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
       h('i', { class: 'palm-corner bl' }), h('i', { class: 'palm-corner br' }),
     ),
     h('div', { class: 'palm-cam-badge' }, h('i', { 'aria-hidden': 'true' }), '本机取景 · 不上传'),
+    h('div', { class: 'palm-roi-badge', 'aria-hidden': 'true', text: '虚线框 = 224² 采样区 · 细线 = 掌轴 u' }),
   );
   const camStatus = h('p', { class: 'palm-cam-status', 'aria-live': 'polite', text: '正在准备…' });
+  const camReadout = h('dl', { class: 'palm-cam-readout', 'aria-label': '实时几何量', 'aria-live': 'off' },
+    h('div', {}, h('dt', { text: '关键点' }), h('dd', { dataset: { live: 'points' } })),
+    h('div', {}, h('dt', { text: '左右手' }), h('dd', { dataset: { live: 'hand' } })),
+    h('div', {}, h('dt', { text: '掌轴朝向 |o|' }), h('dd', { dataset: { live: 'orient' } })),
+    h('div', {}, h('dt', { text: '掌宽占比' }), h('dd', { dataset: { live: 'ratio' } })),
+  );
+  const progressDots: HTMLElement[] = [];
+  for (let i = 0; i < STABLE_FRAMES_TO_CAPTURE; i++) progressDots.push(h('i'));
+  const camProgressText = h('span', { class: 'palm-cam-progress-text', text: `稳定帧 0/${STABLE_FRAMES_TO_CAPTURE}` });
+  const camProgress = h('div', {
+    class: 'palm-cam-progress', role: 'progressbar', 'aria-label': '稳定帧计数',
+    'aria-valuemin': '0', 'aria-valuemax': String(STABLE_FRAMES_TO_CAPTURE), 'aria-valuenow': '0',
+  }, h('div', { class: 'palm-cam-dots' }, ...progressDots), camProgressText);
   const camStage = h('div', { class: 'palm-stage palm-camera', dataset: { stage: 'camera' }, hidden: true },
     mediaShell,
     h('aside', { class: 'palm-cam-side' },
       h('p', { class: 'palm-step', text: 'STEP 1 / 3 · 取景' }),
       h('h3', { class: 'palm-cam-title', text: '把掌心交给镜头' }),
       camStatus,
+      camReadout,
+      camProgress,
       h('ul', { class: 'palm-tips' },
         h('li', { text: '只放一只手，掌心正对镜头，手腕与指根完整入框。' }),
         h('li', { text: '光线从上方或侧面照向手掌，避开背光与强反光。' }),
@@ -160,13 +199,24 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
   const resultSummary = h('p', { class: 'palm-summary' });
   const resultBasis = h('p', { class: 'palm-basis' });
   const roiCanvas = h('canvas', { class: 'palm-roi-canvas', width: '224', height: '224', 'aria-label': '归一化掌区图像' }) as HTMLCanvasElement;
-  const enhancedCanvas = h('canvas', { class: 'palm-enh-canvas', width: '224', height: '224', 'aria-label': '掌纹增强特征图' }) as HTMLCanvasElement;
-  const metricShape = h('b', { dataset: { metric: 'shape' } });
-  const metricShapeSub = h('span');
-  const metricClarity = h('b', { dataset: { metric: 'clarity' } });
-  const metricClaritySub = h('span');
-  const metricDensity = h('b', { dataset: { metric: 'density' } });
-  const metricDensitySub = h('span');
+  const normCanvas = h('canvas', { class: 'palm-norm-canvas', width: '224', height: '224', 'aria-label': '光照归一后的掌区灰度图' }) as HTMLCanvasElement;
+  const enhancedCanvas = h('canvas', { class: 'palm-enh-canvas', width: '224', height: '224', 'aria-label': '掌纹带通响应图' }) as HTMLCanvasElement;
+  const maskCanvas = h('canvas', { class: 'palm-mask-canvas', width: '224', height: '224', 'aria-label': '纹路响应过阈掩膜' }) as HTMLCanvasElement;
+  const rowShape = metricRow('掌形宽长比', PALM_THRESHOLDS.shape);
+  const rowClarity = metricRow('纹路清晰度 P95(R)', PALM_THRESHOLDS.clarity);
+  const rowDensity = metricRow('纹路疏密占比', PALM_THRESHOLDS.density);
+  const rowBright = metricRow('亮度 mean(Y)');
+  const rowContrast = metricRow('对比度 P95−P5');
+  const rowSharp = metricRow('锐度 拉普拉斯方差');
+  const rowPoints = metricRow('手部关键点');
+  const rowHand = metricRow('朝向与置信');
+  const rowMask = metricRow('过阈像素');
+  const metricShape = rowShape.value;
+  const metricShapeSub = rowShape.note;
+  const metricClarity = rowClarity.value;
+  const metricClaritySub = rowClarity.note;
+  const metricDensity = rowDensity.value;
+  const metricDensitySub = rowDensity.note;
   const whyLine = h('p', { class: 'palm-why-line' });
   const resultStage = h('div', { class: 'palm-stage palm-result', dataset: { stage: 'result' }, hidden: true },
     h('div', { class: 'palm-result-main' },
@@ -183,16 +233,28 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
       h('div', { class: 'palm-cv' },
         h('div', { class: 'palm-cv-head' },
           h('h4', { text: 'CV 解析过程' }),
-          h('span', { text: '手部检测 → 掌区归一化 → 纹路增强 → 三爻映射' }),
+          h('span', { text: '手部关键点 → 掌轴仿射归一化 → 光照校正 → DoG 带通 → 阈值统计 → 三爻映射' }),
         ),
         h('div', { class: 'palm-cv-grid' },
-          h('figure', { class: 'palm-visual' }, roiCanvas, h('figcaption', { text: '① 归一化掌区 ROI' })),
-          h('figure', { class: 'palm-visual' }, enhancedCanvas, h('figcaption', { text: '② 光照校正 + 纹路增强' })),
-          h('dl', { class: 'palm-metrics' },
-            h('div', {}, h('dt', { text: '掌形宽长比' }), h('dd', {}, metricShape, metricShapeSub)),
-            h('div', {}, h('dt', { text: '纹路清晰度' }), h('dd', {}, metricClarity, metricClaritySub)),
-            h('div', {}, h('dt', { text: '纹路疏密' }), h('dd', {}, metricDensity, metricDensitySub)),
-            h('div', {}, h('dt', { text: '手部关键点' }), h('dd', {}, h('b', { text: '21' }), h('span', { text: '掌心朝前' }))),
+          h('div', { class: 'palm-cv-visuals' },
+            h('figure', { class: 'palm-visual' }, roiCanvas, h('figcaption', { text: '① 仿射重采样 ROI 224²' })),
+            h('figure', { class: 'palm-visual' }, normCanvas, h('figcaption', { text: '② 光照归一 E = 120Y/(G₂₄+8)' })),
+            h('figure', { class: 'palm-visual' }, enhancedCanvas, h('figcaption', { text: '③ 带通响应 R = max(0,(G₄.₅−G₁.₂)/120)' })),
+            h('figure', { class: 'palm-visual' }, maskCanvas, h('figcaption', { text: '④ 过阈掩膜 R > 0.02' })),
+          ),
+          h('div', { class: 'palm-cv-numbers' },
+            h('div', { class: 'palm-metric-group' },
+              h('p', { class: 'palm-group-title', text: '三爻判定 · 实测值与阈值' }),
+              h('dl', { class: 'palm-metrics palm-metrics-scale' }, rowShape.root, rowClarity.root, rowDensity.root),
+            ),
+            h('div', { class: 'palm-metric-group' },
+              h('p', { class: 'palm-group-title', text: '质量门限 · 全部通过才定格' }),
+              h('dl', { class: 'palm-metrics' }, rowBright.root, rowContrast.root, rowSharp.root),
+            ),
+            h('div', { class: 'palm-metric-group' },
+              h('p', { class: 'palm-group-title', text: '几何与统计实测' }),
+              h('dl', { class: 'palm-metrics' }, rowPoints.root, rowHand.root, rowMask.root),
+            ),
           ),
         ),
         h('div', { class: 'palm-why' },
@@ -323,12 +385,61 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
     ctx.strokeStyle = good ? 'rgba(232, 201, 106, 1)' : 'rgba(247, 241, 227, 0.85)';
     ctx.stroke();
     ctx.setLineDash([]);
+
+    const quad = roiQuad(geo).map((p) => ({ x: ox + p.x * scale, y: oy + p.y * scale }));
+    ctx.beginPath();
+    quad.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(30, 28, 26, 0.05)';
+    ctx.fill();
+    ctx.setLineDash([3, 5]);
+    ctx.lineWidth = Math.max(1.2, cw * 0.0022);
+    ctx.strokeStyle = 'rgba(30, 28, 26, 0.72)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const axisEnd = {
+      x: ox + (geo.wrist.x + geo.axis.x * geo.length * 0.82) * scale,
+      y: oy + (geo.wrist.y + geo.axis.y * geo.length * 0.82) * scale,
+    };
+    ctx.beginPath();
+    ctx.moveTo(ox + geo.wrist.x * scale, oy + geo.wrist.y * scale);
+    ctx.lineTo(axisEnd.x, axisEnd.y);
+    ctx.lineWidth = Math.max(1, cw * 0.0016);
+    ctx.strokeStyle = 'rgba(30, 28, 26, 0.45)';
+    ctx.stroke();
     ctx.restore();
+  }
+
+  function setCamReadout(geo: PalmGeometry | null): void {
+    const cells = camReadout.querySelectorAll<HTMLElement>('[data-live]');
+    cells.forEach((cell) => {
+      const key = cell.dataset.live || '';
+      if (!geo) { cell.textContent = '—'; return; }
+      if (key === 'points') cell.textContent = String(geo.points.length);
+      else if (key === 'hand') cell.textContent = `${geo.handednessLabel === 'Left' ? '左' : geo.handednessLabel === 'Right' ? '右' : '?'} ${formatMetric(geo.handednessScore, 2)}`;
+      else if (key === 'orient') cell.textContent = formatMetric(Math.abs(geo.orientation), 2);
+      else if (key === 'ratio') cell.textContent = formatMetric(geo.shapeRatio, 2);
+    });
+  }
+
+  function setCamProgress(count: number): void {
+    progressDots.forEach((dot, i) => { dot.dataset.on = i < count ? '1' : '0'; });
+    camProgressText.textContent = `稳定帧 ${count}/${STABLE_FRAMES_TO_CAPTURE}`;
+    camProgress.setAttribute('aria-valuenow', String(count));
+  }
+
+  function setScaleMark(mark: HTMLElement | undefined, value: number, threshold: number): void {
+    if (!mark) return;
+    const pos = Math.max(2, Math.min(98, (value / (threshold * 2)) * 100));
+    mark.style.left = `${pos.toFixed(1)}%`;
+    mark.dataset.side = value >= threshold ? 'yang' : 'yin';
   }
 
   function renderResult(result: PalmAnalysisSuccess): void {
     const reading = palmReading(result.features);
     const lines = featureLineLabels(result.features);
+    const geo = result.geometry;
+    const m = result.metrics;
     resultSymbol.textContent = reading.symbol;
     resultTrigram.textContent = `${reading.trigram} · ${reading.name.split(' · ')[1] ?? ''}`;
     resultTitle.textContent = reading.name;
@@ -336,19 +447,38 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
     resultSummary.textContent = reading.summary;
     resultBasis.textContent = `${reading.basis} · 规则 ${reading.ruleVersion}`;
     imageDataLikeToCanvas(roiCanvas, result.roi);
+    imageDataLikeToCanvas(normCanvas, result.normalized);
     imageDataLikeToCanvas(enhancedCanvas, result.enhanced);
+    imageDataLikeToCanvas(maskCanvas, result.mask);
 
-    metricShape.textContent = formatMetric(result.metrics.shapeRatio);
+    metricShape.textContent = formatMetric(m.shapeRatio);
     metricShapeSub.textContent = lines[0].replace(/^掌形偏/, '');
-    metricClarity.textContent = formatMetric(result.metrics.clarity);
+    setScaleMark(rowShape.mark, m.shapeRatio, PALM_THRESHOLDS.shape);
+    metricClarity.textContent = formatMetric(m.clarity);
     metricClaritySub.textContent = lines[1].replace(/^纹路偏/, '');
-    metricDensity.textContent = formatMetric(result.metrics.density);
+    setScaleMark(rowClarity.mark, m.clarity, PALM_THRESHOLDS.clarity);
+    metricDensity.textContent = formatMetric(m.density);
     metricDensitySub.textContent = lines[2].replace(/^纹路偏/, '');
+    setScaleMark(rowDensity.mark, m.density, PALM_THRESHOLDS.density);
+
+    rowBright.value.textContent = formatMetric(m.brightness, 1);
+    rowBright.note.textContent = `门限 ${PALM_THRESHOLDS.brightnessMin}–${PALM_THRESHOLDS.brightnessMax} · 通过`;
+    rowContrast.value.textContent = formatMetric(m.contrast, 1);
+    rowContrast.note.textContent = `需 ≥ ${PALM_THRESHOLDS.contrastMin} · 通过`;
+    rowSharp.value.textContent = formatMetric(m.sharpness, 1);
+    rowSharp.note.textContent = `需 ≥ ${PALM_THRESHOLDS.sharpnessMin} · 清晰度需 ≥ ${PALM_THRESHOLDS.creaseMin}`;
+
+    rowPoints.value.textContent = String(geo.points.length);
+    rowPoints.note.textContent = '腕 1 + 指根 4 + 指尖 16';
+    rowHand.value.textContent = geo.handednessLabel === 'Left' ? '左手' : geo.handednessLabel === 'Right' ? '右手' : '未知';
+    rowHand.note.textContent = `置信 ${formatMetric(geo.handednessScore, 2)} · |o| ${formatMetric(Math.abs(geo.orientation), 2)}`;
+    rowMask.value.textContent = `${result.maskCount}`;
+    rowMask.note.textContent = `/ ${result.centralPixels} 中心像素 = ${formatMetric(m.density, 3)}`;
     whyLine.textContent = `${reading.basis}；${reading.disclaimer}`;
   }
 
   function clearResultVisuals(): void {
-    for (const canvas of [roiCanvas, enhancedCanvas]) {
+    for (const canvas of [roiCanvas, normCanvas, enhancedCanvas, maskCanvas]) {
       const ctx = canvas.getContext('2d');
       if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
@@ -367,6 +497,8 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
     try { video.pause(); } catch { /* 忽略暂停异常 */ }
     video.srcObject = null;
     clearOverlay();
+    setCamReadout(null);
+    setCamProgress(0);
   }
 
   function close(): void {
@@ -518,6 +650,8 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
         const snap: HandSnapshot | null = detector.detect(video, now);
         if (!snap) {
           drawOverlay(null, video.videoWidth, video.videoHeight, false);
+          setCamReadout(null);
+          setCamProgress(0);
           if (now >= cooldownUntil) {
             stableFrames = 0;
             setCamStatus('没有看到手掌，请把一只掌心放入取景框。');
@@ -528,7 +662,9 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
         const geo = buildPalmGeometry(snap.landmarks, snap.handedness, video.videoWidth, video.videoHeight);
         const rejected = geometryReject(geo);
         drawOverlay(geo, video.videoWidth, video.videoHeight, !rejected);
+        if (geo) setCamReadout(geo);
         if (rejected) {
+          setCamProgress(0);
           if (now >= cooldownUntil) {
             stableFrames = 0;
             setCamStatus(rejected.message, 'warn');
@@ -541,6 +677,7 @@ export function mountPalm(): { el: HTMLElement; open: () => void; close: () => v
           return;
         }
         stableFrames += 1;
+        setCamProgress(stableFrames);
         if (stableFrames < STABLE_FRAMES_TO_CAPTURE) {
           setCamStatus(`手掌位置很好，保持不动… (${stableFrames}/${STABLE_FRAMES_TO_CAPTURE})`, 'good');
           busy = false;

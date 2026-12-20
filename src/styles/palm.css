@@ -325,6 +325,19 @@ body.palm-open { overflow: hidden; }
   background: #83c591;
   box-shadow: 0 0 0 3px rgba(131, 197, 145, 0.2);
 }
+.palm-roi-badge {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: rgba(13, 13, 11, 0.6);
+  color: #f2ead9;
+  font-size: 0.66rem;
+  letter-spacing: 0.03em;
+  backdrop-filter: blur(4px);
+}
 .palm-cam-title {
   margin: 0 0 12px;
   font-family: var(--font-serif);
@@ -353,6 +366,48 @@ body.palm-open { overflow: hidden; }
   border-color: rgba(168, 50, 40, 0.4);
   background: rgba(168, 50, 40, 0.07);
   color: var(--cinnabar);
+}
+.palm-cam-readout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  margin: 0 0 10px;
+}
+.palm-cam-readout > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--bdr);
+}
+.palm-cam-readout dt { color: var(--tx-3); font-size: 0.7rem; white-space: nowrap; }
+.palm-cam-readout dd {
+  margin: 0;
+  color: var(--tx-0);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+.palm-cam-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--tx-2);
+  font-size: 0.72rem;
+}
+.palm-cam-dots { display: flex; gap: 5px; }
+.palm-cam-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--bdr-3);
+  background: transparent;
+  transition: background var(--dur-fast), border-color var(--dur-fast);
+}
+.palm-cam-dots i[data-on="1"] {
+  border-color: rgba(45, 122, 74, 0.6);
+  background: rgba(45, 122, 74, 0.75);
 }
 .palm-tips {
   margin: 0 0 16px;
@@ -486,10 +541,67 @@ body.palm-open { overflow: hidden; }
 .palm-cv-head span { color: var(--tx-3); font-size: 0.7rem; }
 .palm-cv-grid {
   display: grid;
-  grid-template-columns: 128px 128px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 264px) minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
+.palm-cv-visuals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  min-width: 0;
+}
+.palm-cv-numbers {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.palm-metric-group { min-width: 0; }
+.palm-group-title {
+  margin: 0 0 6px;
+  color: var(--tx-3);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.palm-metrics-scale > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.palm-scale {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 1px;
+}
+.palm-scale-track {
+  position: relative;
+  flex: 0 0 108px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, rgba(168, 50, 40, 0.1), rgba(45, 122, 74, 0.16));
+}
+.palm-scale-thr {
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 12px;
+  background: var(--tx-3);
+}
+.palm-scale-mark {
+  position: absolute;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+}
+.palm-scale-mark[data-side="yang"] { background: rgba(45, 122, 74, 0.95); }
+.palm-scale-cap { color: var(--tx-3); font-size: 0.63rem; font-style: normal; }
 .palm-visual { margin: 0; min-width: 0; }
 .palm-visual canvas {
   display: block;
@@ -656,10 +768,14 @@ body.palm-open { overflow: hidden; }
   .palm-summary { text-align: left; }
   .palm-basis { text-align: center; }
   .palm-cv { padding: 12px; }
-  .palm-cv-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .palm-metrics { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 2px; }
+  .palm-cv-grid { grid-template-columns: 1fr; gap: 12px; }
+  .palm-cv-numbers { grid-template-columns: 1fr; }
+  .palm-metrics { gap: 8px 12px; margin-top: 2px; }
   .palm-metrics > div { flex-direction: column; align-items: flex-start; gap: 1px; }
   .palm-metrics dd { justify-content: flex-start; text-align: left; }
+  .palm-metrics-scale > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+  .palm-tips { display: none; }
+  .palm-cam-readout { grid-template-columns: 1fr 1fr; }
   .palm-why { grid-template-columns: 1fr; }
   .palm-result-actions .btn { flex: 1 1 140px; }
   .palm-error-actions .btn { flex: 1 1 100%; }

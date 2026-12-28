@@ -84,7 +84,7 @@ LICENSE      MIT 许可与署名边界
 npm run build 产出可托管静态站（base './'，适配任意子路径）。
 排盘内核 iztro（MIT）+ lunar-javascript（MIT），界面与解读文本为原创。
 
-—— 紫微斗数 · 2026 Qoder 高校创造力大赛 LifeHack 赛道原创作品 · 《计算机视觉》课程作业（刘佳伟）
+—— 紫微斗数 · 2026 Qoder 高校创造力大赛原创作品 · 《计算机视觉》课程作业（刘佳伟）
 `);
 
 const size = (fs.statSync(path.join(OUT, 'index.html')).size / 1024).toFixed(0);

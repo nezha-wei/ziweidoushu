@@ -539,19 +539,28 @@ await browser.close();
   await openPalm(page);
   await page.click('.palm-start');
   await waitStage(page, 'camera');
-  // headless 下假摄像头需一次合成才会出帧，先截一帧推动渲染管线（否则 videoWidth 可能停在 2×2 或 0）
-  await page.screenshot({ path: path.join(SHOTS, '_fakecam-pump.png') });
+  // headless 下假摄像头要持续合成才出帧，单次截图有时停在 2×2，故边泵边等
+  let camFrames = 'no-video';
+  for (let i = 0; i < 10; i++) {
+    await page.screenshot({ path: path.join(SHOTS, `_fakecam-pump-${i}.png`) });
+    await sleep(1500);
+    camFrames = await page.evaluate(() => {
+      const v = document.querySelector('.palm-video');
+      return v ? `${v.videoWidth}×${v.videoHeight}/rs${v.readyState}` : 'no-video';
+    });
+    if (/^([3-9]\d\d|\d{4,})×/.test(camFrames)) break;
+  }
   await page.waitForFunction(() => {
     const v = document.querySelector('.palm-video');
     return !!v && !!v.srcObject && v.videoWidth >= 320 && v.readyState >= 2;
-  }, { timeout: 20000 });
+  }, { timeout: 5000 }).catch(() => {});
   const dims = await page.evaluate(() => {
     const v = document.querySelector('.palm-video');
     const tracks = v.srcObject.getVideoTracks();
     window.__realTrack = tracks[0];
     return { w: v.videoWidth, h: v.videoHeight, states: tracks.map((t) => t.readyState) };
   });
-  ok('原生API·浏览器假设备成功取流', dims.w === 960 && dims.h === 720 && dims.states.length === 1 && dims.states[0] === 'live', `${dims.w}×${dims.h}`);
+  ok('原生API·浏览器假设备成功取流', dims.w === 960 && dims.h === 720 && dims.states.length === 1 && dims.states[0] === 'live', `${dims.w}×${dims.h} tracks=${JSON.stringify(dims.states)} 泵后=${camFrames}`);
   await page.waitForFunction(() => document.querySelector('.palm-cam-status').textContent.includes('没有看到手掌'), { timeout: 30000 });
   const liveStage = await readState(page);
   ok('原生API·非手掌测试源只提示引导不误出结果', liveStage.activeStage === 'camera' && liveStage.errTitle === '');

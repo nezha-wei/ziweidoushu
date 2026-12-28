@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "紫微斗数 · 可交互的人生星盘推演 — 2026 Qoder 高校创造力大赛 LifeHack 赛道原创作品 · 《计算机视觉》课程作业（刘佳伟）",
+  "description": "紫微斗数 · 可交互的人生星盘推演 — 2026 Qoder 高校创造力大赛原创作品 · 《计算机视觉》课程作业（刘佳伟）",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

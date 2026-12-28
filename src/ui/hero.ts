@@ -133,7 +133,7 @@ export function mountHero(onSample: () => void, onCvLab: () => void): { el: HTML
     h('div', { class: 'hero-masthead' },
       h('div', { class: 'hero-badges anim-1' },
         h('span', { class: 'hero-date', text: `☾ ${dateText}` }),
-        h('span', { class: 'hero-kicker', text: '2026 QODER 高校创造力大赛 · LIFEHACK 赛道 · CV 课程作业' }),
+        h('span', { class: 'hero-kicker', text: '2026 QODER 高校创造力大赛 · CV 课程作业' }),
       ),
       h('h1', { class: 'hero-title anim-2' },
         h('span', { class: 'hero-title-cn' },

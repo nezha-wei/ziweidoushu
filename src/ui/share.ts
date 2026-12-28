@@ -263,7 +263,7 @@ export function drawCard(canvas: HTMLCanvasElement, chart: Chart, nickname: stri
   ctx.beginPath(); ctx.moveTo(72, H - 96); ctx.lineTo(W - 72, H - 96); ctx.stroke();
   ctx.fillStyle = '#6e6e66';
   ctx.font = `400 20px ${SANS}`;
-  ctx.fillText('紫微斗数 · 2026 Qoder LifeHack 赛道 · CV 课程作业', 72, H - 58, W - 144);
+  ctx.fillText('紫微斗数 · 2026 Qoder 高校创造力大赛 · CV 课程作业', 72, H - 58, W - 144);
   ctx.textAlign = 'right';
   ctx.fillText('娱乐参考 · 命由星写，路由己走', W - 72, H - 28, W - 144);
   ctx.textAlign = 'left';

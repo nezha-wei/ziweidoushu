@@ -538,7 +538,7 @@
   .brand-text { font-size: 1.05rem; }
   .brand-text em { display: none; }
   .nav-links { order: 3; flex-basis: 100%; margin-left: 0; justify-content: space-between; gap: 0; }
-  .nav-link { padding: 6px 8px; font-size: 0.8rem; letter-spacing: 0.02em; }
+  .nav-link { padding: 6px 5px; font-size: 0.76rem; letter-spacing: 0; }
   .nav-link .nav-no { font-size: 0.6rem; margin-right: 3px; }
   .nav-link.active::after { left: 8px; right: 8px; }
   .nav { flex-wrap: wrap; height: auto; min-height: var(--nav-h); padding-top: 8px; padding-bottom: 6px; }

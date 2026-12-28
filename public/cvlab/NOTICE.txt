@@ -1,0 +1,8 @@
+Test fixtures
+
+- palm-cc0.jpg is a resized copy of "Boys palm 手板心 手掌.png" from Wikimedia Commons,
+  released under CC0 1.0 (public domain dedication).
+  https://commons.wikimedia.org/wiki/File:Boys_palm_%E6%89%8B%E6%9D%BF%E5%BF%83_%E6%89%8B%E6%8E%8C.png
+- palm-blur.jpg is a Gaussian-blurred derivative of palm-cc0.jpg used only to test the quality gate.
+
+These files are test inputs and are not included in the production bundle.

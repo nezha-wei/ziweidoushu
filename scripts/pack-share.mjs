@@ -37,6 +37,9 @@ fs.cpSync(path.join(dist, 'posters'), path.join(OUT, 'posters'), { recursive: tr
 if (fs.existsSync(path.join(dist, 'palm'))) {
   fs.cpSync(path.join(dist, 'palm'), path.join(OUT, 'palm'), { recursive: true });
 }
+if (fs.existsSync(path.join(dist, 'cvlab'))) {
+  fs.cpSync(path.join(dist, 'cvlab'), path.join(OUT, 'cvlab'), { recursive: true });
+}
 fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(OUT, 'LICENSE'));
 
 fs.writeFileSync(path.join(OUT, '使用说明.txt'), `紫微斗数 · 离线体验包
@@ -51,8 +54,9 @@ fs.writeFileSync(path.join(OUT, '使用说明.txt'), `紫微斗数 · 离线体�
 
 【包里有什么】
 index.html   全部 HTML/CSS/JS 内联的单文件应用
-posters/     六张原创奶金国风工笔插画（首页海报廊）
+posters/     七张海报（六张原创工笔插画 + 宽幅 CV 实验室）
 palm/        掌纹看象的本地手部模型、WASM 与第三方许可（仅在打开掌纹看象时加载）
+cvlab/       算子实验室的 CC0 示例掌图与来源说明（纯本地像素运算，离线可用）
 LICENSE      MIT 许可与署名边界
 使用说明.txt 本文件
 
@@ -61,6 +65,12 @@ LICENSE      MIT 许可与署名边界
 直接双击 file:// 打开时，排盘、罗盘、大限与星卡均可使用；掌纹看象若无法调用摄像头或加载模型，
 请改用在线站点，或在本目录启动本地静态服务后访问 http://localhost:8000：
   python -m http.server 8000
+
+【CV 实验室说明】
+首页第三入口与顶部导航“CV 实验室”包含两个本地视觉实验：
+- 掌纹看象：摄像头 / 本地掌图 → 21 关键点 → 掌轴仿射归一化 → 光照归一 → DoG → 三爻成卦；
+- 算子实验室：灰度化、卷积核、高斯低通、直方图均衡、Sobel / Canny、阈值分割（含 Otsu）、
+  仿射与插值、DoG 带通共 8 个可调参数的经典算子，支持上传本地图片，全部在本机内存计算，不上传不保存。
 
 【功能一览】
 起盘表单（公历/农历、真太阳时/夏令时校正、进阶口径）→ 可拖拽旋转的星象罗盘
@@ -78,4 +88,4 @@ npm run build 产出可托管静态站（base './'，适配任意子路径）。
 `);
 
 const size = (fs.statSync(path.join(OUT, 'index.html')).size / 1024).toFixed(0);
-console.log(`离线体验包已生成：${OUT}（index.html ${size} kB + posters 6 张）`);
+console.log(`离线体验包已生成：${OUT}（index.html ${size} kB + posters 7 张 + cvlab 示例图）`);

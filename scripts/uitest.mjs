@@ -210,7 +210,7 @@ await browser.defaultBrowserContext().overridePermissions(URL, ['clipboard-read'
   ok('桌面·中心原型', await page.$eval('.center-archetype', (e) => e.textContent.length > 0));
   ok('桌面·导航固定', await page.$eval('.nav', (e) => getComputedStyle(e).position === 'fixed'));
   ok('桌面·音效开关默认开', await page.$eval('.sound-toggle', (e) => e.getAttribute('aria-pressed') === 'true'));
-  ok('桌面·海报廊六卡', await page.$$eval('.poster-card', (e) => e.length) === 6);
+  ok('桌面·海报廊七卡（六卡+宽幅 CV 实验室）', await page.$$eval('.poster-card', (e) => e.length) === 7 && await page.$$eval('.poster-card-wide', (e) => e.length) === 1);
   ok('桌面·海报插画加载', await page.$eval('.poster-card img', (e) => e.complete && e.naturalWidth > 0));
   ok('桌面·左竖轨可见', await page.$eval('.rail', (e) => e.offsetHeight > 0 && getComputedStyle(e).display !== 'none'));
   // 全屏菜单开合
@@ -403,7 +403,7 @@ await browser.defaultBrowserContext().overridePermissions(URL, ['clipboard-read'
   await page.goto(URL, { waitUntil: 'networkidle0' });
   await waitChart(page);
   ok('移动·首屏渲染', await page.$eval('.hero-title-cn', (e) => e.textContent.includes('紫微斗数')));
-  ok('移动·海报廊六卡', await page.$$eval('.poster-card', (e) => e.length) === 6);
+  ok('移动·海报廊七卡', await page.$$eval('.poster-card', (e) => e.length) === 7);
   // 移动端全屏菜单开合
   await page.click('.menu-btn');
   await sleep(500);

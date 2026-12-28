@@ -1,0 +1,312 @@
+/* CV 实验室：统一入口 + 交互式算子实验台（纸墨/奶金沿用全站变量） */
+
+body.cvlab-open { overflow: hidden; }
+.hero-cvlab { border-style: dashed; }
+
+.poster-card-wide {
+  grid-column: 1 / -1;
+  aspect-ratio: auto;
+  height: clamp(132px, 15vw, 186px);
+}
+.poster-card-wide img { object-position: center 42%; }
+
+.cvlab-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 2vw, 24px);
+}
+.cvlab-modal[hidden] { display: none; }
+.cvlab-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(13, 13, 11, 0.58);
+  backdrop-filter: blur(6px);
+}
+.cvlab-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  color: var(--tx-1);
+  background: var(--grad-cream);
+  border: 1px solid rgba(200, 160, 58, 0.38);
+  border-radius: var(--r-modal);
+  box-shadow: 0 30px 90px rgba(13, 13, 11, 0.35);
+  animation: cvlab-dialog-in calc(var(--dur) * 1.2) var(--ease) both;
+}
+.cvlab-dialog:focus { outline: none; }
+@keyframes cvlab-dialog-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.cvlab-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px clamp(18px, 3vw, 28px) 14px;
+  background: rgba(255, 255, 255, 0.48);
+  border-bottom: 1px solid var(--bdr);
+}
+.cvlab-head-kicker {
+  margin: 0 0 3px;
+  color: var(--cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+}
+.cvlab-head-sub { margin: 0; color: var(--tx-3); font-size: 0.82rem; }
+.cvlab-close {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--bdr-2);
+  background: var(--bg-page);
+  color: var(--tx-2);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: color var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
+}
+.cvlab-close:hover { color: var(--cinnabar); border-color: var(--cinnabar); transform: rotate(90deg); }
+.cvlab-dialog button:focus-visible,
+.cvlab-dialog select:focus-visible,
+.cvlab-dialog input:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.cvlab-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: calc(22px * var(--site-space)) clamp(16px, 3vw, 32px);
+  overscroll-behavior: contain;
+}
+.cvlab-foot {
+  padding: 11px 18px;
+  border-top: 1px solid var(--bdr);
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--tx-3);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+.cvlab-view[hidden] { display: none; }
+.cvlab-file { display: none; }
+
+.cvlab-kicker {
+  margin: 0 0 8px;
+  color: var(--cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+}
+.cvlab-title {
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  letter-spacing: 0.03em;
+  color: var(--tx-0);
+}
+.cvlab-lead {
+  margin: 0 0 18px;
+  max-width: 62ch;
+  color: var(--tx-2);
+  font-size: 0.92rem;
+  line-height: 1.75;
+}
+.cvlab-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.cvlab-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px;
+  text-align: left;
+  border-radius: var(--r-box);
+  border: 1px solid var(--bdr-2);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--tx-1);
+  cursor: pointer;
+  transition: border-color var(--dur-fast), transform var(--dur-fast), box-shadow var(--dur-fast);
+}
+.cvlab-card:hover { border-color: rgba(200, 160, 58, 0.8); transform: translateY(-2px); box-shadow: var(--sh-md); }
+.cvlab-card-no {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(200, 160, 58, 0.55);
+  color: var(--cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+.cvlab-card-body { display: grid; gap: 3px; min-width: 0; }
+.cvlab-card-body strong { font-family: var(--font-serif); font-size: 1.1rem; letter-spacing: 0.04em; color: var(--tx-0); }
+.cvlab-card-body em { color: var(--tx-3); font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.1em; font-style: normal; }
+.cvlab-card-body span { color: var(--tx-2); font-size: 0.78rem; line-height: 1.6; }
+.cvlab-card-go { color: var(--cinnabar); font-size: 0.8rem; white-space: nowrap; }
+.cvlab-map {
+  padding: 14px 16px;
+  border-radius: var(--r-box);
+  border: 1px dashed var(--bdr-2);
+  background: rgba(255, 255, 255, 0.5);
+}
+.cvlab-map h3 { margin: 0 0 8px; color: var(--tx-2); font-size: 0.8rem; letter-spacing: 0.06em; }
+.cvlab-map ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.cvlab-map li { color: var(--tx-2); font-size: 0.8rem; line-height: 1.6; }
+.cvlab-map b { display: inline-block; min-width: 2.2em; color: var(--cinnabar); font-family: var(--font-mono); font-size: 0.72rem; }
+
+/* ---- 实验台 ---- */
+.cvlab-workbench {
+  display: grid;
+  grid-template-columns: 186px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.cvlab-menu { display: grid; gap: 6px; }
+.cvlab-menu-btn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 8px;
+  padding: 9px 10px;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid var(--bdr);
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--tx-2);
+  cursor: pointer;
+  transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+}
+.cvlab-menu-btn:hover { border-color: var(--bdr-3); color: var(--tx-0); }
+.cvlab-menu-btn.active {
+  border-color: rgba(168, 50, 40, 0.45);
+  background: rgba(168, 50, 40, 0.08);
+  color: var(--tx-0);
+}
+.cvlab-menu-no { color: var(--cinnabar); font-family: var(--font-mono); font-size: 0.68rem; }
+.cvlab-menu-name { font-size: 0.84rem; font-weight: 600; }
+.cvlab-menu-course { grid-column: 1 / -1; color: var(--tx-3); font-family: var(--font-mono); font-size: 0.6rem; font-style: normal; letter-spacing: 0.06em; }
+
+.cvlab-main { display: grid; gap: 12px; min-width: 0; }
+.cvlab-lab-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: flex-end; }
+.cvlab-lab-title { margin: 0 0 4px; font-family: var(--font-serif); font-size: 1.35rem; letter-spacing: 0.03em; color: var(--tx-0); }
+.cvlab-lab-desc { margin: 0; max-width: 52ch; color: var(--tx-2); font-size: 0.82rem; line-height: 1.65; }
+.cvlab-formula {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bdr-2);
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--tx-1);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  white-space: normal;
+  word-break: break-word;
+}
+.cvlab-source-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cvlab-source-info { color: var(--tx-3); font-size: 0.74rem; }
+.cvlab-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 22px; min-height: 46px; }
+.cvlab-control { display: grid; gap: 6px; min-width: 180px; }
+.cvlab-control-label { display: flex; justify-content: space-between; gap: 10px; color: var(--tx-2); font-size: 0.76rem; }
+.cvlab-range { width: 100%; accent-color: var(--cinnabar); }
+.cvlab-range-val { color: var(--tx-0); font-family: var(--font-mono); font-size: 0.74rem; }
+.cvlab-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.cvlab-seg-btn {
+  padding: 6px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--bdr-2);
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--tx-2);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.cvlab-seg-btn[aria-pressed="true"] {
+  border-color: var(--tx-0);
+  background: var(--tx-0);
+  color: #f7f1e3;
+}
+.cvlab-select {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bdr-2);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--tx-1);
+  font-size: 0.78rem;
+}
+.cvlab-otsu { align-self: flex-end; margin-bottom: 2px; }
+
+.cvlab-stage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.cvlab-figure { margin: 0; min-width: 0; display: grid; gap: 6px; justify-items: center; }
+.cvlab-figure[hidden] { display: none; }
+.cvlab-figure canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 400px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--bdr-2);
+  background: #f6efe0;
+}
+.cvlab-figure-hist canvas { max-height: 160px; background: rgba(255, 255, 255, 0.7); }
+.cvlab-figure figcaption { display: flex; align-items: center; gap: 5px; color: var(--tx-3); font-size: 0.7rem; }
+.cvlab-legend { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.cvlab-legend-in { background: rgba(168, 50, 40, 0.85); }
+.cvlab-legend-out { background: rgba(30, 28, 26, 0.8); }
+.cvlab-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--bdr);
+  color: var(--tx-2);
+  font-size: 0.74rem;
+  line-height: 1.6;
+}
+.cvlab-stats b { color: var(--tx-0); font-family: var(--font-mono); }
+.cvlab-stat-wide { min-width: 0; word-break: break-word; }
+
+@media (max-width: 760px) {
+  .cvlab-modal { padding: 0; }
+  .cvlab-dialog {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    border: none;
+    animation: none;
+  }
+  .cvlab-body { padding: 14px 14px 20px; }
+  .cvlab-cards { grid-template-columns: 1fr; }
+  .cvlab-workbench { grid-template-columns: 1fr; gap: 12px; }
+  .cvlab-menu { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .cvlab-menu-btn { flex: 0 0 auto; grid-template-columns: auto auto; gap: 2px 6px; }
+  .cvlab-menu-course { display: none; }
+  .cvlab-control { min-width: 140px; }
+  .cvlab-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cvlab-figure-hist { grid-column: 1 / -1; }
+  .cvlab-figure canvas { max-height: 240px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cvlab-dialog { animation: none; }
+}

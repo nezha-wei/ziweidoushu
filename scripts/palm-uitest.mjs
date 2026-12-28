@@ -101,12 +101,14 @@ async function makePage(label, viewport, cameraMode = 'none') {
     };
   }, cameraMode, PALM_DATA_URL);
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForSelector('.hero-palm', { timeout: 30000 });
+  await page.waitForSelector('.hero-cvlab', { timeout: 30000 });
   return { context, page };
 }
 
 async function openPalm(page) {
-  await page.click('.hero-palm');
+  await page.click('.hero-cvlab');
+  await page.waitForSelector('#cvlab-modal:not([hidden])', { timeout: 5000 });
+  await page.click('.cvlab-card-palm');
   await page.waitForSelector('#palm-modal:not([hidden])', { timeout: 5000 });
   await sleep(120);
 }
@@ -202,7 +204,7 @@ async function storageSnapshot(page) {
     modalOpen: !document.querySelector('#palm-modal').hidden,
     focus: document.activeElement?.className || '',
   }));
-  ok('入口·首屏第三入口为掌纹看象', entry.buttons.length === 3 && entry.buttons[2].includes('掌纹看象'));
+  ok('入口·首屏第三入口为 CV 实验室，经入口卡片打开掌纹看象', entry.buttons.length === 3 && entry.buttons[2].includes('CV 实验室'));
   ok('入口·面板打开后停在说明阶段', entry.modalOpen && entry.stage === 'intro');
   ok('隐私·须主动点击，打开面板尚未调用摄像头', entry.gumCalls === 0 && entry.steps === 3 && entry.consent.includes('不上传、不保存'));
   ok('无障碍·打开时焦点落在关闭按钮', entry.focus.includes('palm-close'));
@@ -212,7 +214,7 @@ async function storageSnapshot(page) {
   await page.keyboard.press('Escape');
   await sleep(120);
   const closed1 = await readState(page);
-  ok('弹层·ESC 关闭并恢复焦点与滚动', closed1.modalHidden && !closed1.bodyLocked && closed1.focused.includes('hero-palm'));
+  ok('弹层·ESC 关闭并恢复焦点与滚动', closed1.modalHidden && !closed1.bodyLocked && closed1.focused.includes('hero-cvlab'));
 
   await openPalm(page);
   const beforeStorage = await storageSnapshot(page);
@@ -533,7 +535,7 @@ await browser.close();
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`[palm-real-camera] console: ${msg.text()}`); });
   page.on('pageerror', (e) => errors.push(`[palm-real-camera] pageerror: ${e.message}`));
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForSelector('.hero-palm', { timeout: 30000 });
+  await page.waitForSelector('.hero-cvlab', { timeout: 30000 });
   await openPalm(page);
   await page.click('.palm-start');
   await waitStage(page, 'camera');

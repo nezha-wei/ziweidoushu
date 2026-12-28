@@ -82,7 +82,7 @@ const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', 
     posters: document.querySelectorAll('.poster-card').length,
     imgs: [...document.querySelectorAll('.poster-card img')].every((i) => i.complete && i.naturalWidth > 0),
   }));
-  ok('D1 首屏刊头+海报廊六卡插画加载', hero.title === '紫微斗数' && hero.posters === 6 && hero.imgs, JSON.stringify(hero));
+  ok('D1 首屏刊头+海报廊七卡插画加载', hero.title === '紫微斗数' && hero.posters === 7 && hero.imgs, JSON.stringify(hero));
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await sleep(500);
   await shot(page, 'vd1-hero');
@@ -208,7 +208,7 @@ const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', 
     posters: document.querySelectorAll('.poster-card').length,
     lastRight: Math.round([...document.querySelectorAll('.nav-link')].pop().getBoundingClientRect().right),
   }));
-  ok('M1 首屏六卡+导航五链接完整入屏', mhero.posters === 6 && mhero.lastRight <= 390, JSON.stringify(mhero));
+  ok('M1 首屏七卡+导航六链接完整入屏', mhero.posters === 7 && mhero.lastRight <= 390, JSON.stringify(mhero));
   await shot(page, 'vm1-hero');
 
   await page.click('.menu-btn'); await sleep(500);

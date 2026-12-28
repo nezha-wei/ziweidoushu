@@ -12,7 +12,9 @@
     "test:engine": "node scripts/smoke.mjs",
     "test:ui": "node scripts/uitest.mjs",
     "test:palm": "node scripts/palm-engine.mjs",
+    "test:lab": "node scripts/lab-engine.mjs",
     "test:palm-ui": "node scripts/palm-uitest.mjs",
+    "test:cvlab": "node scripts/cvlab-uitest.mjs",
     "pack:share": "node scripts/pack-share.mjs",
     "test:offline": "node scripts/verify-offline.mjs",
     "docs:examples": "node scripts/gen-examples.mjs"

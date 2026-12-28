@@ -20,6 +20,7 @@ import { mountTimeline } from './timeline';
 import { mountShare } from './share';
 import { mountAbout } from './about';
 import { mountPalm } from './palm';
+import { mountCvLab } from './cvlab';
 import { SAMPLE_INPUT } from '../engine/ziwei';
 import { quickReading } from '../engine/interpret';
 
@@ -33,8 +34,9 @@ export function mountApp(root: HTMLElement): void {
   unlockAudio();
 
   const palm = mountPalm();
-  const nav = mountNav();
-  const hero = mountHero(() => runCompute(true, true), () => palm.open());
+  const cvlab = mountCvLab({ onOpenPalm: () => palm.open() });
+  const nav = mountNav(() => cvlab.open());
+  const hero = mountHero(() => runCompute(true, true), () => cvlab.open());
   const compass = mountCompass();
   const controls = mountControls(compass.resetView, compass.setAngle);
   const board = mountBoard();
@@ -107,7 +109,7 @@ export function mountApp(root: HTMLElement): void {
   const form = mountForm(() => runCompute(true));
 
   root.append(hero.el, form.el, chartSection, timeline.el, share.el, about.el);
-  document.body.append(drawer.el, palm.el);
+  document.body.append(drawer.el, palm.el, cvlab.el);
 
   // ---- 命盘元信息 ----
   let metaId = '';

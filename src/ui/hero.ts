@@ -18,9 +18,10 @@ const POSTERS: { no: string; img: string; cn: string; en: string; desc: string; 
   { no: '04', img: 'posters/card.png', cn: '人格星卡', en: 'STAR CARD', desc: '五维人格指标与判词，导出专属星卡分享。', href: '#share' },
   { no: '05', img: 'posters/patterns.png', cn: '格局图鉴', en: 'PATTERN ATLAS', desc: '二十条格局规则自动检定，标注成格宫位。', href: '#patterns' },
   { no: '06', img: 'posters/classics.png', cn: '古籍书院', en: 'CLASSICS', desc: '紫微斗数全书等古籍原文与白话提示。', href: '#about' },
+  { no: '07', img: 'posters/cvlab.png', cn: 'CV 实验室', en: 'CV LAB', desc: '本地计算机视觉实验：掌纹看象 + 8 个可调参数的经典算子。', href: '#cvlab' },
 ];
 
-export function mountHero(onSample: () => void, onPalm: () => void): { el: HTMLElement; update: () => void } {
+export function mountHero(onSample: () => void, onCvLab: () => void): { el: HTMLElement; update: () => void } {
   // ---- 今日日期徽章（公历 + 农历干支） ----
   const now = new Date();
   const lunar = Solar.fromYmdHms(now.getFullYear(), now.getMonth() + 1, now.getDate(), 12, 0, 0).getLunar();
@@ -75,9 +76,9 @@ export function mountHero(onSample: () => void, onPalm: () => void): { el: HTMLE
   sampleBtn.addEventListener('click', () => { sTap(); onSample(); });
   const myChart = h('a', { class: 'btn btn-ghost hero-personal', href: '#cast', text: '测我的 · 填出生信息' });
   myChart.addEventListener('click', () => sTap());
-  const palmBtn = h('button', { type: 'button', class: 'btn btn-ghost hero-palm', text: '掌纹看象 · 试试摄像头' }) as HTMLButtonElement;
-  palmBtn.addEventListener('click', () => { sTap(); onPalm(); });
-  const actions = h('div', { class: 'hero-actions anim-3' }, sampleBtn, myChart, palmBtn);
+  const cvBtn = h('button', { type: 'button', class: 'btn btn-ghost hero-cvlab', text: 'CV 实验室 · 算子与掌纹' }) as HTMLButtonElement;
+  cvBtn.addEventListener('click', () => { sTap(); onCvLab(); });
+  const actions = h('div', { class: 'hero-actions anim-3' }, sampleBtn, myChart, cvBtn);
 
   // ---- 视图快捷切换（罗盘·当前 / 方盘 / 大限 / 星卡） ----
   function go(id: string): void {
@@ -98,11 +99,14 @@ export function mountHero(onSample: () => void, onPalm: () => void): { el: HTMLE
   // ---- 海报竖廊：六张原创工笔插画入口卡 ----
   const gallery = h('div', { class: 'hero-gallery' },
     POSTERS.map((p, i) => h('a', {
-      class: 'poster-card', href: p.href, 'aria-label': `前往${p.cn}`,
+      class: p.href === '#cvlab' ? 'poster-card poster-card-wide' : 'poster-card',
+      href: p.href, 'aria-label': `前往${p.cn}`,
+      dataset: p.href === '#cvlab' ? { cvlab: '1' } : {},
     },
       h('img', {
-        src: p.img, alt: `${p.cn} · 奶金国风工笔插画`,
-        loading: i === 0 ? 'eager' : 'lazy', decoding: 'async', width: '768', height: '1024',
+        src: p.img, alt: p.href === '#cvlab' ? 'CV 实验室 · 本地计算机视觉算子实验台' : `${p.cn} · 奶金国风工笔插画`,
+        loading: i === 0 ? 'eager' : 'lazy', decoding: 'async',
+        width: p.href === '#cvlab' ? '1536' : '768', height: p.href === '#cvlab' ? '512' : '1024',
       }),
       h('span', { class: 'poster-scrim', 'aria-hidden': 'true' }),
       h('span', { class: 'poster-index', text: `${p.no} /` }),
@@ -115,6 +119,13 @@ export function mountHero(onSample: () => void, onPalm: () => void): { el: HTMLE
     )),
   );
   gallery.addEventListener('click', (e) => {
+    const cv = (e.target as HTMLElement).closest('[data-cvlab]');
+    if (cv) {
+      e.preventDefault();
+      sTap();
+      onCvLab();
+      return;
+    }
     if ((e.target as HTMLElement).closest('.poster-card')) sTap();
   });
 
@@ -133,7 +144,7 @@ export function mountHero(onSample: () => void, onPalm: () => void): { el: HTMLE
       ),
       h('p', { class: 'hero-lede anim-3', text: '不懂星曜也能看懂自己的一种可能。先看一句白话解读，再转动星盘，带走你的专属星卡。' }),
       actions,
-      h('p', { class: 'hero-hint anim-3', text: '无需登录 · 本机计算 · 掌纹与生辰都不上传 · 仅供文化娱乐' }),
+      h('p', { class: 'hero-hint anim-3', text: '无需登录 · 本机计算 · 图像与生辰都不上传 · 仅供文化娱乐' }),
       h('p', { class: 'hero-stats-line anim-3' },
         h('b', { text: '紫微斗数' }), ' · 十四主星 · 十二宫位 · ',
         h('b', { text: '20' }), ' 条格局规则 · ', h('b', { text: '12' }), ' 段大限推演',

@@ -14,12 +14,13 @@ const LINKS = [
   { id: 'timeline', no: '03', label: '大限推演', en: 'TIMELINE' },
   { id: 'share', no: '04', label: '星卡', en: 'STAR CARD' },
   { id: 'about', no: '05', label: '关于', en: 'ABOUT' },
+  { id: 'cvlab', no: '06', label: 'CV 实验室', en: 'CV LAB' },
 ];
 
 const BURGER_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const CLOSE_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
-export function mountNav(): { update: () => void } {
+export function mountNav(onCvLab: () => void): { update: () => void } {
   const soundBtn = h('button', {
     class: 'sound-toggle',
     type: 'button',
@@ -90,6 +91,17 @@ export function mountNav(): { update: () => void } {
     sideCur, h('span', { text: '紫微斗数 · 本地排盘' }),
   );
   document.body.append(rail, sideNote);
+
+  const cvEntries = [...links, ...menuLinks, ...railLinks];
+  for (const a of cvEntries) {
+    if (a.dataset.target !== 'cvlab') continue;
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      setMenu(false);
+      sTap();
+      onCvLab();
+    });
+  }
 
   function renderSound(): void {
     const on = getState().soundOn;

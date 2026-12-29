@@ -554,6 +554,11 @@ await browser.close();
     const v = document.querySelector('.palm-video');
     return !!v && !!v.srcObject && v.videoWidth >= 320 && v.readyState >= 2;
   }, { timeout: 5000 }).catch(() => {});
+  // 出帧早于轨道状态从 muted 切到 live，读数前再等一次，避免断言拿到过渡态
+  await page.waitForFunction(() => {
+    const v = document.querySelector('.palm-video');
+    return !!v && !!v.srcObject && v.srcObject.getVideoTracks().every((t) => t.readyState === 'live');
+  }, { timeout: 10000 }).catch(() => {});
   const dims = await page.evaluate(() => {
     const v = document.querySelector('.palm-video');
     const tracks = v.srcObject.getVideoTracks();
